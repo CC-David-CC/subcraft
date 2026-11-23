@@ -4,7 +4,7 @@
 //! reports frame intervals, the time inside `ui()` and its sections, and the viewport render
 //! encode time. Runs without vsync so frame intervals are real costs, then quits.
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use web_time::{Duration, Instant};
 
 use egui::{Event, Modifiers, PointerButton, Pos2};
 

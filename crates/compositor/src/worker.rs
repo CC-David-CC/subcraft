@@ -318,7 +318,7 @@ fn run(shared: &Shared, pool: &rayon::ThreadPool) {
     let mut baselines: HashMap<TextureSetId, Composite> = HashMap::new();
     let mut outdated: BTreeSet<TextureSetId> = BTreeSet::new();
     let mut slice = SLICE;
-    let mut last_snapshot = std::time::Instant::now();
+    let mut last_snapshot = web_time::Instant::now();
     loop {
         let fresh = {
             let mut st = shared.lock();
@@ -339,7 +339,7 @@ fn run(shared: &Shared, pool: &rayon::ThreadPool) {
         };
         let (generation, snap) = current.as_ref().expect("a snapshot was taken");
         if fresh {
-            last_snapshot = std::time::Instant::now();
+            last_snapshot = web_time::Instant::now();
             slice = SLICE;
         } else {
             slice = next_slice(slice, last_snapshot.elapsed() >= QUIET);

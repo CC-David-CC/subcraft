@@ -662,7 +662,7 @@ impl Stroke {
         {
             self.tile_ref = Some((first.uv, (2.0 * first.radius_uv).max(1e-6)));
         }
-        let t_bin = std::time::Instant::now();
+        let t_bin = web_time::Instant::now();
         let bins = input.bin(stamps);
         profile::add(profile::BIN, t_bin);
         profile::count(0, stamps.len());
@@ -682,7 +682,7 @@ impl Stroke {
             self.raster.key = Some(key);
             self.raster.batch += 1;
             let batch = self.raster.batch;
-            let t_ras = std::time::Instant::now();
+            let t_ras = web_time::Instant::now();
             let mut missing = std::collections::BTreeSet::new();
             for (&t, w) in &bins {
                 for &si in &w.stamps {
@@ -715,7 +715,7 @@ impl Stroke {
                 (t, w, cov, acc)
             })
             .collect();
-        let t_acc = std::time::Instant::now();
+        let t_acc = web_time::Instant::now();
         let done: Vec<(usize, Box<[f32]>, Option<Box<[[f32; 3]]>>, bool)> = work
             .into_par_iter()
             .map(|(t, w, mut cov, mut acc)| {
@@ -753,7 +753,7 @@ impl Stroke {
             self.coverage.insert(t, cov);
             if let Some(acc) = acc { self.stamp_acc.insert(t, acc); }
         }
-        let t_wr = std::time::Instant::now();
+        let t_wr = web_time::Instant::now();
         let r = self.write(ts, ctx, &tiles);
         profile::add(profile::WRITE, t_wr);
         r
@@ -1332,7 +1332,7 @@ fn stamp_pool() -> Option<&'static rayon::ThreadPool> {
 /// [`profile::take`]; read by the benchmarks. Costs one `Instant::now` per stage per call.
 pub mod profile {
     use std::sync::atomic::{AtomicU64, Ordering};
-    use std::time::Instant;
+    use web_time::Instant;
     pub const BIN: usize = 0;
     pub const RASTER: usize = 1;
     pub const ACCUM: usize = 2;

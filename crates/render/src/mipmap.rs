@@ -284,7 +284,7 @@ mod tests {
         device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
         let mut times = Vec::new();
         for _ in 0..20 {
-            let start = std::time::Instant::now();
+            let start = web_time::Instant::now();
             t.upload(&queue, &image, &[100]);
             generator.update(&device, &queue, &t, &image, Some(&[100]));
             device.poll(wgpu::PollType::wait_indefinitely()).unwrap();

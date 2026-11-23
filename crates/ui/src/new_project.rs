@@ -558,10 +558,10 @@ mod tests {
         assert!(state.new_project.error.is_none(), "{:?}", state.new_project.error);
         create_project(&mut state, 0.0);
         let ctx = egui::Context::default();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        let deadline = web_time::Instant::now() + std::time::Duration::from_secs(60);
         while state.spp_import.is_some() {
             crate::spp_import::poll(&mut state, &ctx, 0.0);
-            assert!(std::time::Instant::now() < deadline, "the import did not finish");
+            assert!(web_time::Instant::now() < deadline, "the import did not finish");
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         let ts = &state.session.document().texture_sets[0];

@@ -12,7 +12,7 @@
 //! write the viewport's ordinary [`RenderTarget`].
 
 use std::collections::BTreeSet;
-use std::time::Instant;
+use web_time::Instant;
 
 use bytemuck::{Pod, Zeroable};
 use egui_wgpu::wgpu;

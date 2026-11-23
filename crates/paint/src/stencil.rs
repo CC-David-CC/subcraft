@@ -284,7 +284,7 @@ mod tests {
         let mut speck = halves();
         speck.scale = 1e-4;
         speck.tiling = StencilTiling::Both;
-        let started = std::time::Instant::now();
+        let started = web_time::Instant::now();
         assert_eq!(speck.copy_offsets([1920, 1080]).len(), MAX_STENCIL_COPIES);
         assert!(started.elapsed() < std::time::Duration::from_secs(2), "{:?}", started.elapsed());
         // A tiny stencil is capped, the image itself first.

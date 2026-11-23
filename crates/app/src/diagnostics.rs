@@ -275,7 +275,7 @@ pub fn export_log(dest: &Path) -> std::io::Result<()> {
 
 /// "2026-10-14 18:03:07" (UTC; no time-zone database needed).
 pub fn timestamp() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     format_utc(secs)
 }
 

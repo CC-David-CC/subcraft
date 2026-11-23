@@ -390,7 +390,7 @@ mod tests {
     }
     /// Run frames until `done` (worker threads finish in the background), at most ~60 s.
     fn settle(s: &mut UiState,c: &egui::Context,done: impl Fn(&UiState)->bool)->egui::FullOutput {
-        let start=std::time::Instant::now();
+        let start=web_time::Instant::now();
         loop {
             let out=frame(s,c,vec![]);
             if done(s) {return out;}
@@ -404,7 +404,7 @@ mod tests {
     #[test]
     fn starter_normal_click_is_the_brush_at_once_then_full_resolution_arrives_in_the_background() {
         let (mut s,c)=setup(Kind::Normal);s.asset_preview=Default::default();
-        let t=std::time::Instant::now();
+        let t=web_time::Instant::now();
         let UiState{asset_preview,session,..}=&mut s; asset_preview.select_starter(session,bolted_armor(),Some(subcraft_paint::StampKind::Normal));
         let click=t.elapsed();
         assert!(click.as_millis()<250,"the click itself must not decode the full image ({click:?})");
@@ -490,7 +490,7 @@ mod tests {
         s.asset_preview.source=Some(Arc::new(Bitmap::new_u8(256,256,3,vec![180;256*256*3])));
         let render=|s: &mut UiState| {let mut o=c.run_ui(egui::RawInput::default(),|ui| {ui.label(&s.session.selected_layer().unwrap().name);show(s,ui.ctx());});o.textures_delta.clear();o};
         for _ in 0..3 {render(&mut s);}s.asset_preview.apply_to(&s.session,None);
-        let start=std::time::Instant::now();
+        let start=web_time::Instant::now();
         let output=loop {let o=render(&mut s);if !s.asset_preview.is_applying() {break o;}assert!(start.elapsed().as_secs()<60);std::thread::sleep(std::time::Duration::from_millis(5));};assert_eq!(s.session.selected_layer().unwrap().name,"Starter: Test");
         assert_eq!(output.viewport_output[&egui::ViewportId::ROOT].repaint_delay,std::time::Duration::ZERO);
         let next=render(&mut s);assert!(next.shapes.iter().any(|v|matches!(&v.shape,egui::Shape::Text(t) if t.galley.text()=="Starter: Test")));

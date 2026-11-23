@@ -120,7 +120,7 @@ pub struct SppImportJob {
     held: Option<Message>,
     mesh: Option<Arc<Mesh>>,
     opened: bool,
-    started: std::time::Instant,
+    started: web_time::Instant,
 }
 
 impl Drop for SppImportJob {
@@ -143,7 +143,7 @@ impl SppImportJob {
             }
             let _ = tx.send(Message::Finished);
         });
-        Self { path: path.to_path_buf(), control, rx, held: None, mesh: None, opened: false, started: std::time::Instant::now() }
+        Self { path: path.to_path_buf(), control, rx, held: None, mesh: None, opened: false, started: web_time::Instant::now() }
     }
 
     pub fn cancel(&self) {

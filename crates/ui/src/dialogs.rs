@@ -2189,10 +2189,10 @@ mod bake_tests {
             high_poly: None, texture_sets: vec![(ts.id, ts.material_slot)],
             settings: subcraft_app::BakeSettings { size: 128, maps: vec![subcraft_core::MeshMapKind::Normal], ..Default::default() },
         }));
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let deadline = web_time::Instant::now() + std::time::Duration::from_secs(5);
         while state.bake.job.is_some() {
             poll_bake(&mut state, &ctx, 0.);
-            assert!(std::time::Instant::now() < deadline); std::thread::sleep(std::time::Duration::from_millis(1));
+            assert!(web_time::Instant::now() < deadline); std::thread::sleep(std::time::Duration::from_millis(1));
         }
         assert!(matches!(state.bake.result, Some(Ok(1))));
         assert!(state.bake.displayed_map.is_none());
@@ -2207,11 +2207,11 @@ mod bake_tests {
         let mut state = UiState::new(Session::new(subcraft_mesh::primitives::plane(2., 1), 128), None);
         state.bake.open = true; state.bake.high_poly = path.display().to_string();
         let wait = |state: &mut UiState, expected, time| {
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            let deadline = web_time::Instant::now() + std::time::Duration::from_secs(5);
             loop {
                 poll_bake(state, &ctx, time);
                 if state.bake.preview_mesh.as_ref().is_some_and(|m| m.bounds.max.x == expected) { break; }
-                assert!(std::time::Instant::now() < deadline, "preview update timed out");
+                assert!(web_time::Instant::now() < deadline, "preview update timed out");
                 std::thread::sleep(std::time::Duration::from_millis(1));
             }
         };
@@ -2690,10 +2690,10 @@ mod bake_tests {
         assert_eq!(state.bake.job_maps, vec![subcraft_core::MeshMapKind::Position]);
         assert_eq!(state.bake.settings.maps, ticked);
         let ctx = egui::Context::default();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let deadline = web_time::Instant::now() + std::time::Duration::from_secs(20);
         while state.bake.job.is_some() {
             poll_bake(&mut state, &ctx, 0.);
-            assert!(std::time::Instant::now() < deadline);
+            assert!(web_time::Instant::now() < deadline);
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
         assert!(matches!(state.bake.result, Some(Ok(1))), "{:?}", state.bake.result);

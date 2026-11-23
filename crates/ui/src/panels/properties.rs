@@ -558,7 +558,7 @@ pub(crate) fn linear_color_row(ui: &mut Ui, label: &str, c: &mut [f32; 3], defau
 pub(crate) fn random_seed() -> u32 {
     use std::hash::{BuildHasher, Hasher};
     let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-    h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
+    h.write_u128(web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
     (h.finish() % 100_000) as u32
 }
 

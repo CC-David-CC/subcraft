@@ -3160,11 +3160,11 @@ fn build_demo(state: &mut UiState) {
         let ctx=egui::Context::default();
         // The worker needs real scheduling time under parallel workspace tests; a fixed
         // number of fast headless frames can finish before image decoding gets a turn.
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let deadline = web_time::Instant::now() + std::time::Duration::from_secs(10);
         loop {
             let mut out=ctx.run_ui(egui::RawInput::default(),|ui|crate::asset_preview::show(&mut app.state,ui.ctx()));out.textures_delta.clear();
             app.flush_pen_after(0.1);if !app.state.asset_preview.is_applying(){break;}
-            assert!(std::time::Instant::now() < deadline, "pending shelf image did not finish within 10 seconds");
+            assert!(web_time::Instant::now() < deadline, "pending shelf image did not finish within 10 seconds");
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
         assert!(!app.state.asset_preview.is_applying());assert!(app.state.pen_after.is_none());assert!(!app.state.session.is_modified());

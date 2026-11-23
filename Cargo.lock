@@ -3873,6 +3873,7 @@ dependencies = [
  "subcraft-core",
  "subcraft-image",
  "subcraft-mesh",
+ "web-time",
 ]
 
 [[package]]
@@ -3888,6 +3889,7 @@ dependencies = [
  "subcraft-image",
  "subcraft-materials",
  "subcraft-mesh",
+ "web-time",
 ]
 
 [[package]]
@@ -3968,6 +3970,7 @@ dependencies = [
  "subcraft-image",
  "subcraft-mesh",
  "uuid",
+ "web-time",
 ]
 
 [[package]]
@@ -4032,6 +4035,7 @@ dependencies = [
  "subcraft-materials",
  "subcraft-mesh",
  "subcraft-text",
+ "web-time",
 ]
 
 [[package]]
@@ -4089,6 +4093,7 @@ dependencies = [
  "subcraft-materials",
  "subcraft-mesh",
  "subcraft-paint",
+ "web-time",
 ]
 
 [[package]]

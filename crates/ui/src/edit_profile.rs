@@ -6,7 +6,7 @@
 //! procedural field at the profiled resolution is cold) and a procedural pattern scale drag
 //! (one cold field every frame).
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use web_time::{Duration, Instant};
 
 use subcraft_app::Command;
 use subcraft_core::ChannelKind;

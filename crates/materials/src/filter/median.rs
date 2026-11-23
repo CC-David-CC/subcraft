@@ -137,7 +137,7 @@ mod tests {
         for r in [2usize, 4, 8, 16] {
             let side = 64 + 2 * r;
             let rect: Vec<[f32; 3]> = (0..side * side).map(|_| [rng.next(), rng.next(), rng.next()]).collect();
-            let start = std::time::Instant::now();
+            let start = web_time::Instant::now();
             std::hint::black_box(median_rect(&rect, side, side, r, r, 64, 64, r));
             let per_tile = start.elapsed();
             println!("r={r}: {per_tile:?} per 64x64 tile (colour), 4096x4096 = {:.1}s on one thread", per_tile.as_secs_f64() * 4096.0);

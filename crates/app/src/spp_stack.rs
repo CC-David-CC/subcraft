@@ -192,7 +192,7 @@ impl<'a, R: Read + Seek> Rebuilder<'a, R> {
 
     /// Layers bottom to top.
     pub fn rebuild(&mut self, infos: &[LayerInfo]) -> Vec<Layer> {
-        let t = std::time::Instant::now();
+        let t = web_time::Instant::now();
         let mut layers: Vec<Layer> = infos.iter().map(|i| self.layer(i)).collect();
         *self.stats.timings.entry("layer conversion").or_default() += t.elapsed();
         self.paint_rasters(&mut layers);
@@ -208,7 +208,7 @@ impl<'a, R: Read + Seek> Rebuilder<'a, R> {
             return;
         }
         let (Some(picker), Some(full)) = (self.picker, self.geometry.clone()) else { return };
-        let t = std::time::Instant::now();
+        let t = web_time::Instant::now();
         // Strokes cost grows with the texels they cover: rasters are painted at no more than
         // `raster_max_resolution()` and resampled to the set's resolution.
         let res = full.resolution;
@@ -254,7 +254,7 @@ impl<'a, R: Read + Seek> Rebuilder<'a, R> {
     /// links are live (ADR-0045): editing the anchored layer updates the readers. A reference whose
     /// anchor was not rebuilt keeps its place and shows as a missing anchor in the UI.
     fn resolve_references(&mut self, layers: &mut [Layer]) {
-        let t = std::time::Instant::now();
+        let t = web_time::Instant::now();
         for r in std::mem::take(&mut self.references) {
             let (layer_id, uid) = match &r {
                 PendingRef::Mask { layer, uid, .. } | PendingRef::Fill { layer, uid, .. } => (*layer, *uid),
@@ -615,7 +615,7 @@ impl<'a, R: Read + Seek> Rebuilder<'a, R> {
                             SourceInfo::Bitmap { url, .. } if action.uv.is_some_and(|t| !t.tiling) && self.geometry.is_some() && self.bitmap(url, false).is_some() => {
                                 let id = self.bitmap(url, false).unwrap();
                                 let bitmap = self.resources.get(id).unwrap().bitmap.clone();
-                                let t = std::time::Instant::now();
+                                let t = web_time::Instant::now();
                                 let image = spp_select::placed_bitmap(self.geometry.as_ref().unwrap(), &bitmap, action.uv.as_ref().unwrap());
                                 *self.stats.timings.entry("placed bitmaps").or_default() += t.elapsed();
                                 self.stats.exact += 1;
@@ -866,7 +866,7 @@ impl<'a, R: Read + Seek> Rebuilder<'a, R> {
         if let Some(found) = self.images.get(&key) {
             return *found;
         }
-        let t = std::time::Instant::now();
+        let t = web_time::Instant::now();
         let max = self.ts.resolution.max(256);
         let decoded = self.spp.image_resource_blob(url).ok().flatten().and_then(|blob| {
             let eight = subcraft_mesh::spp::images::image_resource_is_8bit(&blob);
@@ -914,7 +914,7 @@ impl<'a, R: Read + Seek> Rebuilder<'a, R> {
     /// fit Painter's result worse (see docs/progress.md), so they stay left out and named.
     fn stencil_sheet(&mut self, url: &str, tweaks: &[(String, Vec<f32>)]) -> Option<Arc<subcraft_image::Bitmap>> {
         if !self.sheets.contains_key(url) {
-            let t = std::time::Instant::now();
+            let t = web_time::Instant::now();
             let off = std::env::var("SUBCRAFT_SPP_SHEETS").map_or(true, |v| v != "1");
             let all = self.spp.stencil_sheets(url, 4096).ok().flatten().filter(|_| !off).map(|v| v.into_iter().map(|s| Arc::new(subcraft_image::Bitmap::new_u8(s.width, s.height, 1, s.data))).collect());
             *self.stats.timings.entry("stencil sheets").or_default() += t.elapsed();

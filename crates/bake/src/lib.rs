@@ -26,7 +26,7 @@ pub mod surface;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::time::Instant;
+use web_time::Instant;
 
 use glam::Vec3;
 use rayon::prelude::*;

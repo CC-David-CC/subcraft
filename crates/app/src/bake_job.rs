@@ -104,7 +104,7 @@ pub struct BakeJob {
     error: Option<String>,
     high_poly: bool,
     low: Arc<Mesh>,
-    started: std::time::Instant,
+    started: web_time::Instant,
     elapsed: Option<std::time::Duration>,
     reports: Vec<MapReport>,
     /// Most recently installed complete map, for a transient viewport preview.
@@ -118,14 +118,14 @@ pub struct BakeJob {
 #[derive(Default)]
 struct LiveMaps {
     done: BTreeMap<MeshMapKind, f32>,
-    current: Option<(MeshMapKind, std::time::Instant)>,
+    current: Option<(MeshMapKind, web_time::Instant)>,
 }
 
 impl LiveMaps {
     fn observe(&mut self, now_current: Option<MeshMapKind>) {
         if self.current.map(|c| c.0) == now_current { return; }
         if let Some((kind, at)) = self.current.take() { self.done.insert(kind, at.elapsed().as_secs_f32()); }
-        if let Some(kind) = now_current { self.current = Some((kind, std::time::Instant::now())); }
+        if let Some(kind) = now_current { self.current = Some((kind, web_time::Instant::now())); }
     }
 }
 
@@ -152,7 +152,7 @@ impl BakeJob {
         let stage = Arc::new(Mutex::new("Starting".to_string()));
         let (p, done, st) = (progress.clone(), sets_done.clone(), stage.clone());
         let scene = low.clone();
-        let started = std::time::Instant::now();
+        let started = web_time::Instant::now();
         subcraft_core::task::spawn(move || {
             // Every line goes to the Bake window's log and to the application log file.
             let say = |level: BakeLogLevel, text: String| {
@@ -248,7 +248,7 @@ impl BakeJob {
             for (i, (ts, slot)) in request.texture_sets.iter().enumerate() {
                 *st.lock().expect("stage lock") = format!("Baking texture set {}/{}", i + 1, request.texture_sets.len());
                 say(BakeLogLevel::Info, format!("Texture set {}/{} (material slot {slot}) started.", i + 1, request.texture_sets.len()));
-                let set_started = std::time::Instant::now();
+                let set_started = web_time::Instant::now();
                 let input = BakeInput {
                     low: Geometry { mesh: &low, bvh: &low_bvh },
                     high: high.as_ref().map(|(m, b)| Geometry { mesh: m, bvh: b }),
@@ -287,7 +287,7 @@ impl BakeJob {
             say(BakeLogLevel::Info, format!("Finished in {:.1} s.", started.elapsed().as_secs_f32()));
             let _ = tx.send(Message::Finished);
         });
-        Self { progress, sets_done, sets_total, stage, rx, applied: 0, error: None, high_poly, low: scene, started: std::time::Instant::now(), elapsed: None, reports: Vec::new(), latest_map: None, notices: Vec::new(), log: Vec::new(), live: LiveMaps::default() }
+        Self { progress, sets_done, sets_total, stage, rx, applied: 0, error: None, high_poly, low: scene, started: web_time::Instant::now(), elapsed: None, reports: Vec::new(), latest_map: None, notices: Vec::new(), log: Vec::new(), live: LiveMaps::default() }
     }
 
     /// Overall progress 0..1.
@@ -396,7 +396,7 @@ mod tests {
     fn queued_job(session: &Session, rx: Receiver<Message>) -> BakeJob {
         BakeJob { progress: Arc::new(Progress::new()), sets_done: Arc::new(AtomicUsize::new(0)),
             sets_total: 1, stage: Arc::new(Mutex::new(String::new())), rx, applied: 0, error: None, high_poly: false,
-            low: session.scene().mesh.clone(), started: std::time::Instant::now(), elapsed: None, reports: Vec::new(), latest_map: None, notices: Vec::new(), log: Vec::new(), live: LiveMaps::default() }
+            low: session.scene().mesh.clone(), started: web_time::Instant::now(), elapsed: None, reports: Vec::new(), latest_map: None, notices: Vec::new(), log: Vec::new(), live: LiveMaps::default() }
     }
 
     #[test]
@@ -463,10 +463,10 @@ mod tests {
         let path = std::env::temp_dir().join(format!("subcraft-bake-preview-{}.obj", uuid::Uuid::new_v4()));
         std::fs::write(&path, "v 20 0 0\nv 21 0 0\nv 20 1 0\nf 1 2 3\n").unwrap();
         let job = BakePreviewJob::start(path.clone());
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let deadline = web_time::Instant::now() + std::time::Duration::from_secs(5);
         let source = loop {
             if let Some(result) = job.poll() { break result.unwrap(); }
-            assert!(std::time::Instant::now() < deadline, "preview import timed out");
+            assert!(web_time::Instant::now() < deadline, "preview import timed out");
             std::thread::sleep(std::time::Duration::from_millis(1));
         };
         assert_eq!(source.mesh.triangle_count(), 1);
@@ -499,7 +499,7 @@ mod tests {
         drop(tx);
         let mut job = BakeJob { progress: Arc::new(Progress::new()), sets_done: Arc::new(AtomicUsize::new(0)),
             sets_total: 1, stage: Arc::new(Mutex::new(String::new())), rx, applied: 0, error: None, high_poly: true,
-            low: session.scene().mesh.clone(), started: std::time::Instant::now(), elapsed: None, reports: Vec::new(), latest_map: None, notices: Vec::new(), log: Vec::new(), live: LiveMaps::default() };
+            low: session.scene().mesh.clone(), started: web_time::Instant::now(), elapsed: None, reports: Vec::new(), latest_map: None, notices: Vec::new(), log: Vec::new(), live: LiveMaps::default() };
         assert!(job.poll(&mut session).unwrap().unwrap_err().contains("stopped unexpectedly"));
     }
 }

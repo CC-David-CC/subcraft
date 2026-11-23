@@ -284,7 +284,7 @@ pub fn import_spp_cached(path: &Path, control: &Arc<ImportControl>, cache: Optio
     let cancelled = || if control.is_cancelled() { Err("cancelled".to_string()) } else { Ok(()) };
     {
         let timing = std::env::var_os("SUBCRAFT_SPP_TIMING").is_some();
-        let t0 = std::time::Instant::now();
+        let t0 = web_time::Instant::now();
         control.set_stage("Reading the model");
         // The file's hash (the cache key) is computed alongside the import.
         let key_thread = cache.as_ref().map(|_| {
@@ -360,10 +360,10 @@ pub fn import_spp_cached(path: &Path, control: &Arc<ImportControl>, cache: Optio
             };
             let res = ts.resolution;
             notes.push(format!("Texture set '{}': {}x{}, {} Painter layers.", ts.name, 1u32 << info.width_log2, 1u32 << info.height_log2, count_layers(&info.layers)));
-            let t1 = std::time::Instant::now();
+            let t1 = web_time::Instant::now();
             import_channels(&mut spp, info, ts, project_normal_dx, &mut notes);
             let t_channels = t1.elapsed();
-            let t2 = std::time::Instant::now();
+            let t2 = web_time::Instant::now();
             control.set_stage(format!("Reading the textures of '{}'", ts.name));
             let mut found = BTreeMap::new();
             // Read the blobs one after the other (one file), decode all maps at once.
@@ -491,11 +491,11 @@ pub fn import_spp_cached(path: &Path, control: &Arc<ImportControl>, cache: Optio
                 }
             }
         }
-        let rebuild_started = std::time::Instant::now();
+        let rebuild_started = web_time::Instant::now();
         let mut stack = SppStack { updates: Vec::new(), resources: ResourceStore::default(), notes: Vec::new() };
         for (index, mut ts, found) in pending {
             let info = &project.texture_sets[index];
-            let t3 = std::time::Instant::now();
+            let t3 = web_time::Instant::now();
             rebuild_stack(&mut spp, info, &mut ts, &mesh_arc, &mut stack.resources, &found, &mut stack.notes, Some(control));
             cancelled()?;
             if ts.layers.len() == 3 {
@@ -637,12 +637,12 @@ pub fn fit_solve_composite(set: &mut TextureSet, fitted: &[crate::spp_fit::Fitte
     // Detail needs every covered texel; the uniform fit alone is fine with a thinned grid.
     let at = covered_texels(res, coverage, if detail { usize::MAX } else { 160_000 });
     let timing = std::env::var_os("SUBCRAFT_SPP_TIMING").is_some();
-    let t0 = std::time::Instant::now();
+    let t0 = web_time::Instant::now();
     let regions = fit_regions(set, fitted, &at, &geometry, resources, &mesh_maps);
     if timing {
         eprintln!("fit regions: {:?}", t0.elapsed());
     }
-    let t0 = std::time::Instant::now();
+    let t0 = web_time::Instant::now();
     let result = {
         let ctx = subcraft_compositor::EvalContext { geometry: &geometry, resources, mesh_maps: &mesh_maps };
         crate::spp_fit::fit_with_detail(set, fitted, flat, &at, Some(&regions), detail, &|s| subcraft_compositor::composite_full(s, &ctx).channels)
@@ -679,7 +679,7 @@ pub fn fit_solve_composite(set: &mut TextureSet, fitted: &[crate::spp_fit::Fitte
         eprintln!("normal solve: {} users of {} fitted", normal_users.len(), fitted.len());
     }
     if let Some(goal) = flat.get(&ChannelKind::Normal).filter(|_| !normal_users.is_empty()) {
-        let t = std::time::Instant::now();
+        let t = web_time::Instant::now();
         solve_normals(set, fitted, &normal_users, &regions, &at, goal, &geometry, &mesh_maps, resources, &mut solved);
         if std::env::var_os("SUBCRAFT_SPP_TIMING").is_some() {
             eprintln!("normal solve: {:?} for {} layers", t.elapsed(), normal_users.len());
@@ -993,7 +993,7 @@ fn rebuild_stack(spp: &mut SppFile, info: &TextureSetInfo, ts: &mut TextureSet, 
     if let Some(c) = control {
         c.set_stage("Fitting the rebuilt layers to Painter's result");
     }
-    let t_fit = std::time::Instant::now();
+    let t_fit = web_time::Instant::now();
     // SUBCRAFT_SPP_NO_FIT leaves the provisional values (developer aid for faster experiments).
     let fitted = if std::env::var_os("SUBCRAFT_SPP_NO_FIT").is_some() { Vec::new() } else { fitted };
     // Fitted layers whose sources are uniform get their content solved per texel from Painter's

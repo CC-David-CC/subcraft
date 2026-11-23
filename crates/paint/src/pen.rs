@@ -425,7 +425,7 @@ mod run_tests {
         while !stepped.is_done() { stepped.step(16384); }
         let mut ran = PenRasterizer::new(&path(), 1024).unwrap();
         ran.step(5000); // half a tile first: run() must finish it
-        let t = std::time::Instant::now();
+        let t = web_time::Instant::now();
         ran.run();
         let elapsed = t.elapsed();
         assert!(ran.is_done());
