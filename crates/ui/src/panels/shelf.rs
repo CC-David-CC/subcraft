@@ -1131,6 +1131,7 @@ fn library_menu(
             show_in_folder(file);
             ui.close();
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if file.extension().is_some_and(|e| e.eq_ignore_ascii_case("scsmart"))
             && ui.button(format!("{}  Export smart material…", crate::icons::EXPORT)).clicked()
         {
@@ -1161,6 +1162,7 @@ pub fn import_smart_dialog(ctx: &egui::Context) {
 }
 
 /// File > Import smart material folder…: a folder of `.scsmart` files or of PBR texture sets.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn import_smart_folder_dialog(ctx: &egui::Context) {
     crate::files::pick_folder(ctx, crate::files::Purpose::SmartMaterialFolder, "Import smart materials from a folder (.scsmart files or PBR texture sets)");
 }
@@ -2206,6 +2208,7 @@ fn bottom_toolbar(state: &mut UiState, ui: &mut Ui) {
                 }
                 ShelfTab::Materials => {
                     if icon_button(ui, crate::icons::DOWNLOAD, tr("Select a texture's maps (color, roughness, normal…) to make one fill layer.")).clicked() { crate::panels::layers::import_texture_set_dialog(ui.ctx()); }
+                    #[cfg(not(target_arch = "wasm32"))]
                     if icon_button(ui, crate::icons::ARROW_DOWN, tr("Download SubCraft Materials: a pack of tileable PBR materials (1K or 2K)")).clicked() { crate::materials_download::open(state); }
                 }
                 ShelfTab::Alphas => {
@@ -2218,6 +2221,7 @@ fn bottom_toolbar(state: &mut UiState, ui: &mut Ui) {
                 }
                 ShelfTab::SmartMaterials => {
                     if icon_button(ui, crate::icons::DOWNLOAD, tr("Import smart materials (.scsmart) or PBR texture sets (Color, NormalGL, Roughness…)")).clicked() { import_smart_dialog(ui.ctx()); }
+                    #[cfg(not(target_arch = "wasm32"))]
                     if icon_button(ui, crate::icons::FOLDER_OPEN, tr("Import a folder of .scsmart files or PBR texture sets")).clicked() { import_smart_folder_dialog(ui.ctx()); }
                 }
                 ShelfTab::SmartMasks | ShelfTab::Filters | ShelfTab::Generators | ShelfTab::Brushes => {}

@@ -65,10 +65,13 @@ pub fn top_bar_toggle(ui: &mut egui::Ui, prefs: &mut ViewportPrefs, resources: &
 }
 
 /// Load > pick a LUT image and use it: added to the project and set as the profile's LUT.
-pub fn load_with_dialog(state: &mut UiState, now: f64) {
-    let Some(path) = rfd::FileDialog::new().add_filter("LUT image", &["exr", "hdr", "tif", "tiff", "png"]).pick_file() else { return };
+pub fn load_with_dialog(ctx: &egui::Context) {
+    crate::files::pick(ctx, crate::files::Purpose::ImportLut, ("LUT image", &["exr", "hdr", "tif", "tiff", "png"]), false, None);
+}
+
+pub(crate) fn import_lut_path(state: &mut crate::state::UiState, path: &std::path::Path, now: f64) {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "LUT".into());
-    let result = std::fs::read(&path).map_err(|e| format!("{name}: {e}")).and_then(|bytes| state.session.add_color_lut(&name, bytes));
+    let result = subcraft_core::vfs::read(path).map_err(|e| format!("{name}: {e}")).and_then(|bytes| state.session.add_color_lut(&name, bytes));
     match result {
         Ok(id) => {
             use_lut(&mut state.recovery.prefs.viewport, id);

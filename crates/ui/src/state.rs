@@ -152,6 +152,7 @@ pub struct UiState {
     /// The occasional Discord invitation.
     pub community: crate::community::CommunityUi,
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub updater: Option<subcraft_app::updater::Updater>,
     /// The startup update check is running or found a release: show the callout at the update
     /// button until the user answers it.
@@ -407,9 +408,12 @@ pub struct UiState {
     /// The materials of the "SubCraft Materials" pack folder of the preferences.
     pub materials_pack: Vec<subcraft_assets::materials_pack::PackMaterial>,
     /// The pack download (Assets > Materials > Download SubCraft Materials) and its window.
+    #[cfg(not(target_arch = "wasm32"))]
     pub materials_downloader: subcraft_app::materials_download::MaterialsDownloader,
+    #[cfg(not(target_arch = "wasm32"))]
     pub materials_download_open: bool,
     /// Size chosen in the download window (index into the release's options).
+    #[cfg(not(target_arch = "wasm32"))]
     pub materials_download_choice: usize,
     pub shelf: crate::panels::shelf::ShelfUi,
     pub env: crate::panels::shelf::EnvUi,
@@ -519,6 +523,7 @@ impl UiState {
             welcome: Default::default(),
             community: Default::default(),
 
+            #[cfg(not(target_arch = "wasm32"))]
             updater: subcraft_app::updater::Updater::new().ok(),
             update_notice: false,
             update_button: None,
@@ -657,8 +662,11 @@ impl UiState {
             uv_wireframe: true,
             library: subcraft_app::assets::Library::builtin(),
             materials_pack: Vec::new(),
+            #[cfg(not(target_arch = "wasm32"))]
             materials_downloader: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
             materials_download_open: false,
+            #[cfg(not(target_arch = "wasm32"))]
             materials_download_choice: 0,
             shelf: Default::default(),
             env: Default::default(),
@@ -797,6 +805,8 @@ impl UiState {
 
     /// Replace the session (new project / opened mesh).
     pub fn set_session(&mut self, mut session: Session) {
+        #[cfg(target_arch = "wasm32")]
+        crate::app::workspace::note_project_changed();
         // A Painter import still running would hand its own session over when it finishes and
         // discard whatever was opened and edited in the meantime (`spp_import::poll` takes the
         // import out before handing over its result).
@@ -938,10 +948,14 @@ impl UiState {
     /// restart, New Project): document shortcuts must not act behind it. Delete or Ctrl+Z used to
     /// change the document behind the unsaved-changes prompt, which then saved that state.
     pub fn modal_open(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        let updating = self.updater.as_ref().is_some_and(|u| matches!(u.phase, subcraft_app::updater::Phase::Preparing | subcraft_app::updater::Phase::Exiting));
+        #[cfg(target_arch = "wasm32")]
+        let updating = false;
         self.confirm.is_some()
             || !self.recovery.crashed.is_empty()
             || self.new_project.open
-            || self.updater.as_ref().is_some_and(|u| matches!(u.phase, subcraft_app::updater::Phase::Preparing | subcraft_app::updater::Phase::Exiting))
+            || updating
     }
 
     /// The start of a Shift + click straight line in the 3D view: the end of the last stroke, as

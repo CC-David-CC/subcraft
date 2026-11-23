@@ -148,6 +148,7 @@ pub fn parse_gltf(bytes: &[u8]) -> Result<Vec<CameraSpec>, CameraError> {
 }
 
 /// Cameras of an FBX file (bytes), in the same convention as glTF: Y up, looking down local -Z.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn parse_fbx(bytes: &[u8]) -> Result<Vec<CameraSpec>, CameraError> {
     let opts = ufbx::LoadOpts {
         target_axes: ufbx::CoordinateAxes::right_handed_y_up(),
@@ -354,4 +355,9 @@ Connections:  {
         assert!(matches!(parse_gltf(br#"{"asset":{"version":"2.0"}}"#), Err(CameraError::NoCameras)));
         assert!(matches!(parse_gltf(b"nonsense"), Err(CameraError::Gltf(_))));
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn parse_fbx(_bytes: &[u8]) -> Result<Vec<CameraSpec>, CameraError> {
+    Err(CameraError::Fbx("FBX cameras require the desktop build".into()))
 }

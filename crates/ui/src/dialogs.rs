@@ -81,6 +81,9 @@ pub struct ExportUi {
 
 impl Default for ExportUi {
     fn default() -> Self {
+        #[cfg(target_arch = "wasm32")]
+        let folder = PathBuf::from(crate::files::DOWNLOADS);
+        #[cfg(not(target_arch = "wasm32"))]
         let folder = std::env::current_dir().map(|d| d.join("exports")).unwrap_or_else(|_| PathBuf::from("exports"));
         Self { open: false, settings: ExportSettings::default(), preset: ExportTemplate::pbr_metal_rough().name, preset_list: None, editor: Default::default(), tab: ExportTab::default(), selected_set: None, set_overrides: BTreeMap::new(), log: Vec::new(), loaded_config: None, snapshot: None, folder: folder.display().to_string(), default_folder: folder.display().to_string(), list_width: LIST_WIDTH, list_divider: None, folder_synced: None, known_template: String::new(), view_2d_only: false, scene_format: 0, baked: Default::default(), baked_initialized: false, baked_selected_only: false }
     }
@@ -103,8 +106,14 @@ const PROJECT_FILTER: (&str, &[&str]) = ("SubCraft project", &[subcraft_app::PRO
 
 /// Save to the current path, or ask for one. Returns true when saved.
 pub fn save(state: &mut UiState, save_as: bool, now: f64) -> bool {
+    #[cfg(target_arch = "wasm32")]
+    if crate::app::workspace::request(if save_as { "save-as" } else { "save" }) { return false; }
     let path = if save_as || state.session.project_path().is_none() {
         let name = format!("{}.{}", state.session.export_name(), subcraft_app::PROJECT_EXTENSION);
+        // In the browser there is no save dialog: the project is downloaded under its name.
+        #[cfg(target_arch = "wasm32")]
+        let picked = Some(std::path::Path::new(crate::files::DOWNLOADS).join(name));
+        #[cfg(not(target_arch = "wasm32"))]
         let picked = rfd::FileDialog::new().add_filter(PROJECT_FILTER.0, PROJECT_FILTER.1).set_file_name(name).save_file();
         match picked {
             Some(mut p) => {
@@ -133,8 +142,14 @@ pub fn save(state: &mut UiState, save_as: bool, now: f64) -> bool {
 
 /// File > Save as copy: ask where, write the project there and keep the current file open.
 pub fn save_copy(state: &mut UiState, now: f64) -> bool {
+    #[cfg(target_arch = "wasm32")]
+    if crate::app::workspace::request("save-copy") { return false; }
     let name = format!("{} copy.{}", state.session.export_name(), subcraft_app::PROJECT_EXTENSION);
-    let Some(mut path) = rfd::FileDialog::new().add_filter(PROJECT_FILTER.0, PROJECT_FILTER.1).set_file_name(name).save_file() else {
+    #[cfg(target_arch = "wasm32")]
+    let picked = Some(PathBuf::from(crate::files::DOWNLOADS).join(&name));
+    #[cfg(not(target_arch = "wasm32"))]
+    let picked = rfd::FileDialog::new().add_filter(PROJECT_FILTER.0, PROJECT_FILTER.1).set_file_name(name).save_file();
+    let Some(mut path) = picked else {
         return false;
     };
     if path.extension().is_none() {
@@ -162,7 +177,7 @@ pub fn run_pending(state: &mut UiState, action: Pending, ctx: &egui::Context, _n
             state.new_project.show_window(&state.recovery.prefs.new_project.clone());
             if let Some(model) = state.dropped_model.take() { state.new_project.load_model(&model); }
         }
-        Pending::OpenProject => crate::files::pick_with_filters(crate::files::Purpose::OpenProject, &crate::files::OPEN_FILTERS, None),
+        Pending::OpenProject => crate::files::pick_with_filters(ctx, crate::files::Purpose::OpenProject, &crate::files::OPEN_FILTERS, None),
         Pending::ImportPainter => match state.dropped_model.take() {
             Some(path) => crate::spp_import::start(state, &path),
             None => crate::files::pick(ctx, crate::files::Purpose::OpenProject, crate::files::PAINTER_PROJECTS, false, None),
@@ -195,6 +210,8 @@ pub fn open_project(state: &mut UiState, path: &std::path::Path, now: f64) {
 /// "Save changes?" modal. Returns the action to run once the user decided.
 pub fn unsaved_prompt(state: &mut UiState, ctx: &egui::Context, now: f64) -> Option<Pending> {
     let pending = state.confirm?;
+    #[cfg(target_arch = "wasm32")]
+    if !state.session.is_modified() { state.confirm = None; return Some(pending); }
     let mut decided = None;
     egui::Modal::new(egui::Id::new("unsaved")).show(ctx, |ui| {
         ui.set_width(340.0);
@@ -516,6 +533,7 @@ enum WindowAction {
 }
 
 /// Export, log the files per texture set, and show the List of exports tab.
+#[cfg(not(target_arch = "wasm32"))]
 fn run_export(state: &mut UiState, now: f64) {
     let settings = state.export.settings.clone();
     let folder = PathBuf::from(&state.export.folder);
@@ -537,6 +555,23 @@ fn run_export(state: &mut UiState, now: f64) {
     }
     state.export.log = log;
     state.export.tab = ExportTab::ListOfExports;
+}
+
+#[cfg(target_arch = "wasm32")]
+fn run_export(state: &mut UiState, now: f64) {
+    let settings = state.export.settings.clone();
+    let result = state.session.export_archive(&settings).and_then(|archive| {
+        if crate::web::download(&archive.name, &archive.bytes) {
+            Ok(format!("Downloaded {} maps in {}", archive.files, archive.name))
+        } else {
+            Err("Could not start the ZIP download".into())
+        }
+    });
+    let error = result.is_err();
+    let text = result.unwrap_or_else(|message| format!("Export failed: {message}"));
+    state.export.log = vec![ExportLogLine { set: None, text: text.clone(), error }];
+    state.export.tab = ExportTab::ListOfExports;
+    state.set_status(text, now);
 }
 
 /// List of exports: written files grouped by texture set, then the messages.
@@ -592,6 +627,7 @@ fn view_2d_body(ui: &mut egui::Ui, state: &mut UiState, lib: &Option<subcraft_ap
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn folder_row(ui: &mut egui::Ui, folder: &mut String) {
     ui.label(dim("Output directory"));
     ui.horizontal(|ui| {
@@ -2693,4 +2729,12 @@ mod bake_log_tests {
         assert!(!has("Baking 1 texture set(s)"), "no console text in the window by default");
         assert_eq!(subcraft_app::bake_log_text(&state.bake.log).lines().count(), 2, "Copy gives the whole log");
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn folder_row(ui: &mut egui::Ui, folder: &mut String) {
+    *folder = crate::files::DOWNLOADS.into();
+    ui.label(dim("Output"));
+    ui.label(dim("Browser download"));
+    ui.end_row();
 }

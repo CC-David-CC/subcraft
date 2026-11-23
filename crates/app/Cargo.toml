@@ -33,13 +33,18 @@ anyhow.workspace = true
 log.workspace = true
 parking_lot.workspace = true
 web-time.workspace = true
+
+sha2 = "0.10"
+
+zip.workspace = true
+
+rayon.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 dirs.workspace = true
 ureq = { version = "3.4", default-features = false, features = ["rustls"] }
-sha2 = "0.10"
 semver = "1"
 sysinfo = { version = "0.39", default-features = false, features = ["system"] }
-zip.workspace = true
-rayon.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"

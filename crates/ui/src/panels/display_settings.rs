@@ -474,7 +474,7 @@ pub fn camera(state: &mut UiState, ui: &mut Ui) {
         state.picking_focus = true;
     }
     if load_lut {
-        crate::color_lut::load_with_dialog(state, ui.input(|i| i.time));
+        crate::color_lut::load_with_dialog(ui.ctx());
     }
 }
 

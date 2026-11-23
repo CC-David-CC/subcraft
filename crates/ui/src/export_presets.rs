@@ -285,6 +285,7 @@ pub fn preset_bar(ui: &mut Ui, presets: &mut ExportPresets, key: &mut String, ed
         if ui.add_enabled(deletable, egui::Button::new(tr("Delete"))).on_disabled_hover_text(tr("Built-in templates can't be deleted")).clicked() {
             ed.confirm_delete = current.id.clone();
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if ui.button(tr("Import…")).on_hover_text(tr("SubCraft preset (.json) or Substance 3D Painter export preset (.spexp / export JSON)")).clicked()
             && let Some(path) = rfd::FileDialog::new().add_filter("Export preset", &["json", "spexp"]).pick_file()
         {
@@ -300,6 +301,7 @@ pub fn preset_bar(ui: &mut Ui, presets: &mut ExportPresets, key: &mut String, ed
                 Err(e) => status = Some(format!("Could not import preset: {e}")),
             }
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if ui.button(tr("Export…")).on_hover_text(tr("Save this preset as a JSON file")).clicked()
             && let Some(path) = rfd::FileDialog::new().add_filter("SubCraft export preset", &["json"]).set_file_name(format!("{}.json", subcraft_export::sanitize(&current.name))).save_file()
         {

@@ -125,6 +125,12 @@ pub fn show(state: &mut UiState, ui: &mut Ui) {
 }
 
 /// Help > Export log and the Log window's Export button: ask where, then save a copy.
+#[cfg(target_arch = "wasm32")]
+pub fn export_log(state: &mut UiState, now: f64) {
+    state.set_status("Log export is available in the desktop app", now);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 pub fn export_log(state: &mut UiState, now: f64) {
     let Some(dest) = rfd::FileDialog::new().add_filter("Log file", &["log", "txt"]).set_file_name("subcraft.log").save_file() else {
         return;

@@ -42,7 +42,14 @@ pub fn export_mesh_window(state: &mut UiState, ctx: &egui::Context, now: f64) {
     crate::widgets::window(ctx, RichText::new(tr("Export mesh")).strong()).open(&mut open).collapsible(false).default_width(440.0).show(ctx, |ui| {
         let m = &mut state.export_mesh;
         egui::Grid::new("export_mesh_grid").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
+            #[cfg(target_arch = "wasm32")]
+            {
+                m.folder = crate::files::DOWNLOADS.into();
+                ui.label(dim(tr("Download")));
+            }
+            #[cfg(not(target_arch = "wasm32"))]
             ui.label(dim(tr("Output directory")));
+            #[cfg(not(target_arch = "wasm32"))]
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut m.folder).desired_width(260.0));
                 if ui.button(tr("Browse…")).clicked()

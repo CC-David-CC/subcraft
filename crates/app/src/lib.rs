@@ -60,7 +60,9 @@ pub mod spp_stack;
 pub mod thumbnails;
 pub mod world_blur;
 pub mod layer_previews;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod updater;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod materials_download;
 pub mod unsaved;
 pub mod clipboard;

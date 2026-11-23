@@ -75,6 +75,7 @@ pub struct Scene {
 
 impl Scene {
     pub fn new(mesh: Mesh) -> Self {
+        #[cfg(not(target_arch = "wasm32"))]
         size_field_cache();
         let mesh = Arc::new(mesh);
         Self { symmetry_sections: Default::default(), bvh: Bvh::build(&mesh), geometry: GeometryCache::new(mesh.clone()), depth: DepthCache::new(), mesh }
@@ -84,6 +85,7 @@ impl Scene {
 /// Size the procedural field cache from this machine's memory, once per process: at 4096² a stack
 /// with a dozen generator noises needs about 0.9 GB of cached fields, more than the conservative
 /// default, and every field that does not fit is recomputed on every slider step.
+#[cfg(not(target_arch = "wasm32"))]
 fn size_field_cache() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
@@ -330,7 +332,7 @@ pub struct Session {
     /// While a quick mask stroke runs: a one-layer texture set whose mask base is the quick mask.
     quick_scratch: Option<TextureSet>,
     /// Composite caches while compositing runs on the calling thread (until the first
-    /// interactive update starts the worker).
+    /// interactive update starts the worker, and always on the web).
     composites: HashMap<TextureSetId, CompositeCache>,
     /// Background compositing (desktop, from the first interactive update on): owns the caches.
     worker: Option<CompositeWorker>,
@@ -378,6 +380,13 @@ pub struct ProjectSnapshot {
 }
 
 impl ProjectSnapshot {
+    #[cfg(target_arch = "wasm32")]
+    pub fn encode(&self) -> Result<Vec<u8>, String> {
+        subcraft_project::write_project_with(std::io::Cursor::new(Vec::new()), &self.mesh, &self.document, &self.resources, &self.mesh_maps, &self.settings)
+            .map(|buffer| buffer.into_inner())
+            .map_err(|error| error.to_string())
+    }
+
     pub fn save(&self, path: &Path) -> Result<(), String> {
         subcraft_project::save_project_with(path, &self.mesh, &self.document, &self.resources, &self.mesh_maps, &self.settings).map_err(|e| e.to_string())
     }
@@ -510,13 +519,18 @@ impl Session {
         };
         let maps: subcraft_project::MeshMapSet = self.mesh_maps.keys().map(|id| (*id, self.stored_mesh_maps(*id))).collect();
         subcraft_project::save_project_with(&path, &self.scene.mesh, &self.doc, &self.resources, &maps, &self.settings).map_err(|e| e.to_string())?;
-        self.project_path = Some(path.clone());
+        self.acknowledge_saved(path.clone());
+        Ok(path)
+    }
+
+    /// Update the save marker after the caller has persisted this revision.
+    pub fn acknowledge_saved(&mut self, path: PathBuf) {
+        self.project_path = Some(path);
         self.saved_doc = self.doc.clone();
         self.saved_settings = self.settings.clone();
         self.maps_dirty = false;
         self.recovered = false;
         self.mesh_dirty = false;
-        Ok(path)
     }
 
     /// File > Save as copy: write the project to `path` and keep working on the current file. The
@@ -554,6 +568,7 @@ impl Session {
         self.recovered = true;
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn restore_after_update(&mut self, project_path: Option<PathBuf>, modified: bool) {
         self.project_path = project_path;
         self.recovered = modified;
@@ -734,6 +749,7 @@ impl Session {
     /// The model SubCraft starts with and the "sample model" action opens: the bundled
     /// `SubCraft_base.fbx` (see `subcraft_assets::default_model`). Falls back to
     /// [`Session::sample`] if the bundled file ever fails to import.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn default_model() -> Self {
         match subcraft_mesh::import_fbx_bytes(subcraft_assets::default_model::FBX, subcraft_assets::default_model::NAME) {
             Ok(report) if report.mesh.triangle_count() > 0 => Self::with_default_material(report.mesh, DEFAULT_RESOLUTION),
@@ -744,10 +760,16 @@ impl Session {
         }
     }
 
+    #[cfg(target_arch = "wasm32")]
+    pub fn default_model() -> Self {
+        Self::sample()
+    }
+
     /// Like [`Session::new`], but every texture set starts with the default smart material
     /// (`subcraft_assets::default_model::SMART_MATERIAL`, a folder of layers) below its empty
     /// paint layer. Built into the starting document, so it is not an edit: a fresh start has
     /// nothing to save and nothing to undo.
+    #[cfg(not(target_arch = "wasm32"))]
     fn with_default_material(mesh: Mesh, resolution: u32) -> Self {
         let smart = subcraft_assets::smart::smart_materials().into_iter().find(|m| m.name == subcraft_assets::default_model::SMART_MATERIAL);
         let Some(smart) = smart else { return Self::new(mesh, resolution) };
@@ -4117,6 +4139,7 @@ impl Session {
     }
 
     /// Export every map as one in-memory ZIP archive.
+    /// Export every map in one download without sending individual writes to the web sink.
     pub fn export_archive(&mut self, settings: &subcraft_export::ExportSettings) -> Result<subcraft_export::TextureArchive,String> {
         self.update_composites();let settings=self.effective_export_settings(settings);let name=self.export_name();let sets=self.export_sets();
         subcraft_export::archive(&self.scene.mesh,&name,&sets,&settings).map_err(|e|e.to_string())

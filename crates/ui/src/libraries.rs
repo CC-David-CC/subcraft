@@ -345,6 +345,7 @@ pub fn settings(ui: &mut egui::Ui, prefs: &mut crate::recovery::Preferences, you
     ui.horizontal(|ui| {
         ui.add(egui::TextEdit::singleline(&mut form.name).hint_text(tr("Name")).desired_width(90.0));
         ui.add(egui::TextEdit::singleline(&mut form.path).hint_text(tr("Path")).desired_width(160.0));
+        #[cfg(not(target_arch = "wasm32"))]
         if ui.button(crate::icons::FOLDER_OPEN).on_hover_text(tr("Choose the library folder")).clicked()
             && let Some(dir) = rfd::FileDialog::new().set_title(tr("Choose the library folder")).pick_folder()
         {
@@ -372,6 +373,7 @@ pub fn settings(ui: &mut egui::Ui, prefs: &mut crate::recovery::Preferences, you
         ui.label(tr("SubCraft Materials pack"));
         let shown = if prefs.materials_pack.trim().is_empty() { tr("none").to_string() } else { prefs.materials_pack.clone() };
         ui.label(RichText::new(shown).color(theme::TEXT_DIM()));
+        #[cfg(not(target_arch = "wasm32"))]
         if ui.button(crate::icons::FOLDER_OPEN).on_hover_text(tr("Choose the materials pack folder (one sub-folder per material, with material.json)")).clicked()
             && let Some(dir) = rfd::FileDialog::new().set_title(tr("Choose the materials pack folder")).pick_folder()
         {

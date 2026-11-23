@@ -41,9 +41,11 @@ pub struct CommunityUi {
 
 /// Something else wants the user's attention first.
 fn busy(state: &UiState) -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    if state.updater.as_ref().is_some_and(|u| u.open) { return true; }
     state.welcome.open || state.welcome.guide.is_some() || state.update_notice
         || !state.recovery.crashed.is_empty() || !state.bug_report.crashes.is_empty()
-        || state.updater.as_ref().is_some_and(|u| u.open) || state.bake.job.is_some()
+        || state.bake.job.is_some()
 }
 
 pub fn show(state: &mut UiState, ctx: &egui::Context, now: f64) {

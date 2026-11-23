@@ -1,7 +1,10 @@
-//! Picking files with the native dialog.
+//! Picking files on desktop and on the web.
 //!
-//! Callers say what the files are for ([`Purpose`]) instead of handling the answer inline.
-//! [`poll`] (once per frame) hands the chosen paths to [`handle`].
+//! Callers say what the files are for ([`Purpose`]) instead of handling the answer inline: on
+//! desktop the native dialog answers at once, in the browser the upload finishes a moment later.
+//! Either way [`poll`] (once per frame) hands the chosen paths to [`handle`]. Browser uploads are
+//! put into [`subcraft_core::vfs`] under `/upload/<n>/`, so the engine reads them like files
+//! (a `.gltf` and its `.bin` picked together sit side by side).
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -13,6 +16,9 @@ use crate::state::UiState;
 /// What picked files are used for.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Purpose {
+    ImportResources,
+    ImportLut,
+    ImportCamera,
     OpenMesh,
     /// The model chosen in the New Project window.
     NewProjectModel,
@@ -81,6 +87,7 @@ fn deliver(purpose: Purpose, paths: Vec<PathBuf>) {
 }
 
 /// Ask for one file (or several with `multiple`) for `purpose`.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn pick(_ctx: &egui::Context, purpose: Purpose, filter: (&str, &[&str]), multiple: bool, title: Option<&str>) {
     let mut d = rfd::FileDialog::new().add_filter(filter.0, filter.1);
     if let Some(t) = title {
@@ -91,7 +98,8 @@ pub fn pick(_ctx: &egui::Context, purpose: Purpose, filter: (&str, &[&str]), mul
 }
 
 /// [`pick`] with several filters, the first one selected.
-pub fn pick_with_filters(purpose: Purpose, filters: &[(&str, &[&str])], title: Option<&str>) {
+#[cfg(not(target_arch = "wasm32"))]
+pub fn pick_with_filters(_ctx: &egui::Context, purpose: Purpose, filters: &[(&str, &[&str])], title: Option<&str>) {
     let mut d = rfd::FileDialog::new();
     for (name, extensions) in filters {
         d = d.add_filter(*name, extensions);
@@ -103,6 +111,7 @@ pub fn pick_with_filters(purpose: Purpose, filters: &[(&str, &[&str])], title: O
 }
 
 /// Ask for a folder for `purpose`.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn pick_folder(_ctx: &egui::Context, purpose: Purpose, title: &str) {
     let paths: Vec<PathBuf> = rfd::FileDialog::new().set_title(title).pick_folder().into_iter().collect();
     deliver(purpose, paths);
@@ -112,6 +121,42 @@ pub fn pick_folder(_ctx: &egui::Context, purpose: Purpose, title: &str) {
 #[cfg(test)]
 pub(crate) fn handle_for_test(state: &mut UiState, purpose: Purpose, paths: &[PathBuf]) {
     handle(state, purpose, paths, 0.0);
+}
+
+/// Ask for one file (or several with `multiple`) for `purpose`: a browser upload, delivered once
+/// read.
+#[cfg(target_arch = "wasm32")]
+pub fn pick(ctx: &egui::Context, purpose: Purpose, filter: (&str, &[&str]), multiple: bool, title: Option<&str>) {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static UPLOADS: AtomicU32 = AtomicU32::new(0);
+    let mut d = rfd::AsyncFileDialog::new().add_filter(filter.0, filter.1);
+    if let Some(t) = title {
+        d = d.set_title(t);
+    }
+    let ctx = ctx.clone();
+    wasm_bindgen_futures::spawn_local(async move {
+        let handles = if multiple { d.pick_files().await.unwrap_or_default() } else { d.pick_file().await.into_iter().collect() };
+        let dir = PathBuf::from(format!("/upload/{}", UPLOADS.fetch_add(1, Ordering::Relaxed)));
+        let mut paths = Vec::new();
+        for h in handles {
+            let path = dir.join(h.file_name());
+            subcraft_core::vfs::insert(&path, h.read().await);
+            paths.push(path);
+        }
+        deliver(purpose, paths);
+        ctx.request_repaint();
+    });
+}
+
+/// Where projects and exports are written in the browser (each written file is downloaded).
+#[cfg(target_arch = "wasm32")]
+pub const DOWNLOADS: &str = "/download";
+
+#[cfg(target_arch = "wasm32")]
+pub fn pick_with_filters(ctx: &egui::Context, purpose: Purpose, filters: &[(&str, &[&str])], title: Option<&str>) {
+    if let Some(filter) = filters.first() {
+        pick(ctx, purpose, *filter, false, title);
+    }
 }
 
 /// Hand picked files to their handlers (call once per frame).
@@ -218,6 +263,9 @@ pub fn window_drops(paths: &[PathBuf]) -> Vec<WindowDrop> {
 pub(crate) fn handle(state: &mut UiState, purpose: Purpose, paths: &[PathBuf], now: f64) {
     let Some(first) = paths.first() else { return };
     match purpose {
+        Purpose::ImportCamera => if let Some(path) = paths.first() { crate::view_extras::import_camera_path(state, path, now); },
+        Purpose::ImportLut => if let Some(path) = paths.first() { crate::color_lut::import_lut_path(state, path, now); },
+        Purpose::ImportResources => state.import.add(paths),
         Purpose::BrushChannel { channel } => match state.session.set_brush_channel_image(channel, first) {
             Ok(()) => {
                 state.textures.add_files(state.user_library.as_ref(), paths);

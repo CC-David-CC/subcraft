@@ -341,7 +341,7 @@ pub fn camera_menu(ui: &mut Ui, state: &mut crate::state::UiState) {
                 list.remove(i);
             }
         }
-        Action::Import => import_camera(state, now),
+        Action::Import => import_camera(ui.ctx()),
     }
 }
 
@@ -353,9 +353,12 @@ enum Action {
     Delete(usize),
 }
 
-fn import_camera(state: &mut crate::state::UiState, now: f64) {
-    let Some(path) = rfd::FileDialog::new().set_title("Import camera").add_filter("Camera (glTF, GLB, JSON)", &["gltf", "glb", "json"]).pick_file() else { return };
-    match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|bytes| subcraft_mesh::camera::parse_any(&bytes).map_err(|e| e.to_string())) {
+fn import_camera(ctx: &egui::Context) {
+    crate::files::pick(ctx, crate::files::Purpose::ImportCamera, ("Camera", &["gltf", "glb", "json"]), false, Some("Import camera"));
+}
+
+pub(crate) fn import_camera_path(state: &mut crate::state::UiState, path: &std::path::Path, now: f64) {
+    match subcraft_core::vfs::read(path).map_err(|e| e.to_string()).and_then(|bytes| subcraft_mesh::camera::parse_any(&bytes).map_err(|e| e.to_string())) {
         Ok(cameras) => {
             let center = state.session.scene().mesh.bounds.center();
             let bookmarks: Vec<_> = cameras.iter().map(|c| CameraBookmark::from_spec(c, center, &state.camera)).collect();

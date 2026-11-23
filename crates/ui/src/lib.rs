@@ -61,6 +61,7 @@ pub mod viewport_bar;
 pub mod view_extras;
 pub mod view_state;
 pub mod color_lut;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod materials_download;
 pub mod view_props;
 pub mod projection_gizmo;
@@ -150,6 +151,8 @@ pub fn show_fatal(title: &str, text: &str) {
 /// Open the main window. If the chosen graphics API cannot start, the others are tried in turn;
 /// if none works, a message window explains what to do (a packaged build has no console, so
 /// without it the app would simply vanish).
+/// Open the main window.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn run(options: LaunchOptions) -> eframe::Result {
     let safe = subcraft_app::safe_mode::is_active();
     subcraft_render::caps::set_safe_mode(safe);
@@ -215,6 +218,7 @@ pub fn run(options: LaunchOptions) -> eframe::Result {
     Err(last.unwrap_or_else(|| eframe::Error::AppCreation("no graphics adapter passed the startup probe".into())))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn run_with_graphics(mut options: LaunchOptions, graphics: graphics::GraphicsUi, api: subcraft_app::graphics::GraphicsApi) -> eframe::Result {
     let mut wgpu_options = graphics::wgpu_options(api, graphics.environment_override, graphics.gpu.clone());
     if options.profile_view.is_some() {
@@ -254,6 +258,53 @@ fn run_with_graphics(mut options: LaunchOptions, graphics: graphics::GraphicsUi,
     #[cfg(not(target_os = "linux"))]
     { let _ = &mut native; }
     eframe::run_native("SubCraft", native, Box::new(move |cc| Ok(Box::new(SubcraftApp::new(cc, options)))))
+}
+
+/// Run in a web page, in the `<canvas>` with this id. Files the app writes (projects, exports)
+/// are downloaded by the browser.
+#[cfg(target_arch = "wasm32")]
+pub async fn start_web(canvas_id: &str) -> Result<(), wasm_bindgen::JsValue> {
+    use wasm_bindgen::JsCast;
+    subcraft_core::vfs::set_sink(|path, bytes| {web::download(&path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into()), bytes);});
+    let canvas = web_sys::window()
+        .and_then(|w| w.document())
+        .and_then(|d| d.get_element_by_id(canvas_id))
+        .and_then(|e| e.dyn_into::<web_sys::HtmlCanvasElement>().ok())
+        .ok_or_else(|| wasm_bindgen::JsValue::from_str("canvas not found"))?;
+    let options = eframe::WebOptions { wgpu_options: graphics::wgpu_options(subcraft_app::graphics::GraphicsApi::Automatic, false, Default::default()), ..Default::default() };
+    let runner = app::workspace::RUNNER.with(Clone::clone);
+    runner.start(canvas, options, Box::new(|cc| Ok(Box::new(SubcraftApp::new(cc, LaunchOptions::default()))))).await
+}
+
+#[cfg(target_arch = "wasm32")]
+mod web {
+    use wasm_bindgen::JsCast;
+
+    /// Offer `bytes` as a file download named `name`.
+    pub fn download(name: &str, bytes: &[u8]) -> bool {
+        let result = (|| -> Option<()> {
+            let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
+            let opts = web_sys::BlobPropertyBag::new();
+            opts.set_type("application/octet-stream");
+            let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &opts).ok()?;
+            let url = web_sys::Url::create_object_url_with_blob(&blob).ok()?;
+            let doc = web_sys::window()?.document()?;
+            let a: web_sys::HtmlAnchorElement = doc.create_element("a").ok()?.dyn_into().ok()?;
+            a.set_href(&url);
+            a.set_download(name);
+            a.click();
+            // Released a minute later: revoking at once can cancel the download in some browsers.
+            let revoke = wasm_bindgen::closure::Closure::once_into_js(move || {
+                let _ = web_sys::Url::revoke_object_url(&url);
+            });
+            web_sys::window()?.set_timeout_with_callback_and_timeout_and_arguments_0(revoke.unchecked_ref(), 60_000).ok()?;
+            Some(())
+        })();
+        if result.is_none() {
+            log::error!("could not start the download of {name}");
+        }
+        result.is_some()
+    }
 }
 
 pub mod asset_preview;

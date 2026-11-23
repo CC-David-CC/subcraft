@@ -1,4 +1,4 @@
-//! Built-in CC0 image pack.
+//! Built-in CC0 image pack. Only tiny thumbnails enter the web binary; full PNGs are fetched on demand.
 use subcraft_core::AssetId;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Kind { Normal, Alpha, Texture }
 #[derive(Debug)] pub struct Entry { pub name: &'static str, pub kind: Kind, pub file: &'static str, pub bytes: usize, pub thumb: &'static [u8] }
@@ -205,6 +205,7 @@ pub static ENTRIES: &[Entry] = &[
     // The grunge map the Dirt and Edge wear generators break up with (crates/materials/src/grunge.rs), as a texture.
     Entry { name: "Dirt Grunge", kind: Kind::Texture, file: "grunge/dirt_grunge.png", bytes: 954546, thumb: include_bytes!("../../../assets/starter-pack/thumbnails/DirtGrunge_Texture.png") },
 ];
+#[cfg(not(target_arch = "wasm32"))]
 pub fn encoded(index: usize) -> Option<&'static [u8]> { Some(match index {
     0 => include_bytes!("../../../assets/starter-pack/textures/AlienOrganicHull_Normal.png"),
     1 => include_bytes!("../../../assets/starter-pack/textures/AnimalFurClumps_Normal.png"),
@@ -403,3 +404,9 @@ pub fn encoded(index: usize) -> Option<&'static [u8]> { Some(match index {
     194 => subcraft_materials::grunge::DIRT_GRUNGE_PNG,
 _ => return None,
 }) }
+
+#[cfg(target_arch = "wasm32")]
+pub fn encoded(index: usize) -> Option<&'static [u8]> {
+    let entry = ENTRIES.get(index)?;
+    (entry.kind == Kind::Texture).then_some(include_bytes!("../../../assets/grunge/dirt_grunge.png"))
+}

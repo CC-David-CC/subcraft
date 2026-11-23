@@ -342,10 +342,8 @@ pub fn window(state: &mut UiState, ctx: &egui::Context) {
     let now = ctx.input(|i| i.time);
     let response = crate::widgets::window(ctx, RichText::new(tr("Import resources")).font(theme::font_strong(14.0))).open(&mut open).collapsible(false).resizable(true).default_width(620.0).show(ctx, |ui| {
         ui.horizontal(|ui| {
-            if ui.button(format!("{}  {}", crate::icons::PLUS, tr("Add resources"))).clicked()
-                && let Some(paths) = rfd::FileDialog::new().set_title(tr("Add resources")).pick_files()
-            {
-                state.import.add(&paths);
+            if ui.button(format!("{}  {}", crate::icons::PLUS, tr("Add resources"))).clicked() {
+                crate::files::pick(ctx, crate::files::Purpose::ImportResources, ("Resources", &[]), true, Some(tr("Add resources")));
             }
             let any_selected = state.import.rows.iter().any(|r| r.selected);
             if ui.add_enabled(any_selected, egui::Button::new(format!("{}  {}", crate::icons::TRASH, tr("Remove selected resources")))).clicked() {

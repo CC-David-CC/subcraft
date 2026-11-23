@@ -50,6 +50,7 @@ pub fn import_mesh_for_baking(path: &Path) -> Result<ImportReport, ImportError> 
 }
 
 /// Import an FBX held in memory (a model bundled into the program). `name` names the mesh.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn import_fbx_bytes(bytes: &[u8], name: &str) -> Result<ImportReport, ImportError> {
     let mut b = MeshBuilder::new(name);
     let mut warnings = Vec::new();
@@ -66,7 +67,13 @@ fn import(path: &Path, bake_source: bool) -> Result<ImportReport, ImportError> {
     match ext.as_str() {
         "obj" => load_obj(path, &mut b, &mut warnings)?,
         "gltf" | "glb" => load_gltf(path, &mut b, &mut warnings)?,
+        #[cfg(not(target_arch = "wasm32"))]
         "fbx" => load_fbx(path, &mut b, &mut warnings)?,
+        #[cfg(target_arch = "wasm32")]
+        "fbx" => return Err(ImportError::Fbx("FBX isn't available in the web version; export the model as glTF / GLB or OBJ".into())),
+        #[cfg(target_arch = "wasm32")]
+        "usd" | "usda" | "usdc" | "usdz" => return Err(ImportError::Usd("USD needs the desktop build; export the model as GLB or OBJ for the browser".into())),
+        #[cfg(not(target_arch = "wasm32"))]
         "usd" | "usda" | "usdc" | "usdz" => crate::usd_import::load_usd(path, &mut b, &mut warnings)?,
         "abc" => {
             let bytes = subcraft_core::vfs::read(path).map_err(|e| ImportError::Alembic(format!("{}: {e}", path.display())))?;
@@ -249,12 +256,18 @@ pub(crate) fn open_gltf(bytes: &[u8]) -> Result<gltf::Gltf, String> {
 }
 
 fn load_gltf(path: &Path, b: &mut MeshBuilder, warnings: &mut Vec<String>) -> Result<(), ImportError> {
+    #[cfg(not(target_arch = "wasm32"))]
+    let (doc, buffers) = {
     // Geometry only. `gltf::import` would also decode every referenced image and fail the whole
     // import when one is missing or its file name differs in case from the disk (Linux), although
     // SubCraft never uses them: textures come from the Shelf, not from the model file.
     let bytes = std::fs::read(path).map_err(|e| ImportError::Gltf(format!("{}: {e}", path.display())))?;
     let gltf::Gltf { document: doc, blob } = open_gltf(&bytes).map_err(ImportError::Gltf)?;
     let buffers = gltf::import_buffers(&doc, path.parent(), blob).map_err(|e| ImportError::Gltf(e.to_string()))?;
+        (doc, buffers)
+    };
+    #[cfg(target_arch = "wasm32")]
+    let (doc, buffers) = gltf_from_vfs(path)?;
     let scene = doc.default_scene().or_else(|| doc.scenes().next());
     let roots: Vec<gltf::Node> = match &scene {
         Some(s) => s.nodes().collect(),
@@ -360,6 +373,38 @@ fn load_spp(path: &Path, b: &mut MeshBuilder, warnings: &mut Vec<String>) -> Res
     Ok(())
 }
 
+/// glTF / GLB from uploaded files (web build): external `.bin` buffers are read next to the
+/// `.gltf`; images are not needed (materials are not imported).
+#[cfg(target_arch = "wasm32")]
+fn gltf_from_vfs(path: &Path) -> Result<(gltf::Document, Vec<gltf::buffer::Data>), ImportError> {
+    let err = |e: String| ImportError::Gltf(e);
+    let bytes = subcraft_core::vfs::read(path).map_err(|e| err(format!("{}: {e}", path.display())))?;
+    let gltf::Gltf { document, mut blob } = open_gltf(&bytes).map_err(err)?;
+    let base = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    let mut buffers = Vec::new();
+    for b in document.buffers() {
+        let mut data = match b.source() {
+            gltf::buffer::Source::Bin => blob.take().ok_or_else(|| err("GLB binary chunk missing".into()))?,
+            gltf::buffer::Source::Uri(uri) if uri.starts_with("data:") => {
+                return Err(err("embedded (base64) .gltf files aren't supported in the web version; export as .glb".into()));
+            }
+            gltf::buffer::Source::Uri(uri) => {
+                let file = base.join(uri.replace("%20", " "));
+                subcraft_core::vfs::read(&file).map_err(|_| err(format!("{uri} is missing: upload it together with the .gltf, or export a .glb")))?
+            }
+        };
+        if data.len() < b.length() {
+            return Err(err(format!("buffer {} is shorter than declared", b.index())));
+        }
+        while data.len() % 4 != 0 {
+            data.push(0);
+        }
+        buffers.push(gltf::buffer::Data(data));
+    }
+    Ok((document, buffers))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn fbx_opts() -> ufbx::LoadOpts<'static> {
     ufbx::LoadOpts {
         target_axes: ufbx::CoordinateAxes::right_handed_y_up(),
@@ -368,6 +413,7 @@ fn fbx_opts() -> ufbx::LoadOpts<'static> {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn load_fbx(path: &Path, b: &mut MeshBuilder, warnings: &mut Vec<String>) -> Result<(), ImportError> {
     let path_str = path.to_str().ok_or_else(|| ImportError::Fbx("non UTF-8 path".into()))?;
     let scene = ufbx::load_file(path_str, fbx_opts()).map_err(|e| ImportError::Fbx(format!("{:?}", e.description)))?;
@@ -375,6 +421,7 @@ fn load_fbx(path: &Path, b: &mut MeshBuilder, warnings: &mut Vec<String>) -> Res
     Ok(())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn fbx_scene(scene: &ufbx::Scene, b: &mut MeshBuilder, warnings: &mut Vec<String>) {
     let mut tri_indices: Vec<u32> = Vec::new();
     for node in scene.nodes.iter() {

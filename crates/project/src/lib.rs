@@ -389,11 +389,13 @@ fn to_json<T: serde::Serialize>(v: &T) -> String {
 }
 
 /// Save atomically to `path` (temp file + rename).
+#[cfg(not(target_arch = "wasm32"))]
 pub fn save_project(path: &Path, mesh: &Mesh, doc: &Document, resources: &ResourceStore, mesh_maps: &MeshMapSet) -> Result<(), ProjectError> {
     save_project_with(path, mesh, doc, resources, mesh_maps, &subcraft_doc::ProjectSettings::default())
 }
 
 /// Like [`save_project`], with the project settings.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn save_project_with(path: &Path, mesh: &Mesh, doc: &Document, resources: &ResourceStore, mesh_maps: &MeshMapSet, settings: &subcraft_doc::ProjectSettings) -> Result<(), ProjectError> {
     let settings = &settings_for_file(settings, path);
     let tmp = temp_path(path);
@@ -466,6 +468,20 @@ fn settings_from_file(mut data: ProjectData, path: &Path) -> ProjectData {
     data
 }
 
+/// Web build: encode in memory and hand the file to `vfs` (which offers it as a download).
+#[cfg(target_arch = "wasm32")]
+pub fn save_project(path: &Path, mesh: &Mesh, doc: &Document, resources: &ResourceStore, mesh_maps: &MeshMapSet) -> Result<(), ProjectError> {
+    save_project_with(path, mesh, doc, resources, mesh_maps, &subcraft_doc::ProjectSettings::default())
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn save_project_with(path: &Path, mesh: &Mesh, doc: &Document, resources: &ResourceStore, mesh_maps: &MeshMapSet, settings: &subcraft_doc::ProjectSettings) -> Result<(), ProjectError> {
+    let buf = write_project_with(std::io::Cursor::new(Vec::new()), mesh, doc, resources, mesh_maps, settings)?;
+    subcraft_core::vfs::write(path, &buf.into_inner())?;
+    Ok(())
+}
+
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 fn temp_path(path: &Path) -> PathBuf {
     let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
     name.push(".saving");
@@ -825,8 +841,16 @@ fn read_project_checked<R: Read + Seek>(r: R, trusted: bool, decoded: BTreeMap<S
 }
 
 pub fn load_project(path: &Path) -> Result<ProjectData, ProjectError> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
     let file = std::io::BufReader::new(std::fs::File::open(path)?);
     read_project_checked(file, false, decode_rasters(path)).map(|d| settings_from_file(d, path))
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let bytes = subcraft_core::vfs::read(path)?;
+        read_project(std::io::Cursor::new(bytes)).map(|d| settings_from_file(d, path))
+    }
 }
 
 #[cfg(test)]

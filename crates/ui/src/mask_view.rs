@@ -91,14 +91,17 @@ pub fn handle_requests(state: &mut UiState, ctx: &egui::Context, now: f64) {
 /// Painter's "Export mask to file".
 pub fn export(state: &mut UiState, layer: LayerId, now: f64) {
     let name = state.session.selected_texture_set().find(layer).map(|l| subcraft_export::sanitize(&format!("{}_mask", l.name))).unwrap_or_else(|| "mask".into());
-    let Some(path) = rfd::FileDialog::new()
+    #[cfg(target_arch = "wasm32")]
+    let picked = Some(std::path::Path::new(crate::files::DOWNLOADS).join(format!("{name}.png")));
+    #[cfg(not(target_arch = "wasm32"))]
+    let picked = rfd::FileDialog::new()
         .add_filter("PNG image", &["png"])
         .add_filter("TGA image", &["tga"])
         .add_filter("EXR image", &["exr"])
         .add_filter("TIFF image", &["tif", "tiff"])
         .set_file_name(format!("{name}.png"))
-        .save_file()
-    else {
+        .save_file();
+    let Some(path) = picked else {
         return;
     };
     let format = format_for(&path);

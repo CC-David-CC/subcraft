@@ -63,7 +63,14 @@ pub fn layer_export_window(state: &mut UiState, ctx: &egui::Context, now: f64) {
         ui.label(dim(&if n == 1 { first.as_ref().map_or_else(String::new, |(_, l)| l.clone()) } else { format!("{n} layers") }));
         ui.add_space(4.0);
         egui::Grid::new("layer_export_grid").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
+            #[cfg(target_arch = "wasm32")]
+            {
+                e.folder = crate::files::DOWNLOADS.into();
+                ui.label(dim(tr("Download")));
+            }
+            #[cfg(not(target_arch = "wasm32"))]
             ui.label(dim(tr("Output directory")));
+            #[cfg(not(target_arch = "wasm32"))]
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut e.folder).desired_width(260.0));
                 if ui.button(tr("Browse…")).clicked()

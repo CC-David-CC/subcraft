@@ -112,7 +112,7 @@ pub struct LaunchOptions {
     pub check_updates: bool,
     /// Painter's `--disable-version-checking`: no automatic update check at start.
     pub disable_version_checking: bool,
-    #[cfg(feature = "update-fixture")]
+    #[cfg(all(feature = "update-fixture", not(target_arch = "wasm32")))]
     pub auto_update_fixture: bool,
     /// Project (`.subcraft`) or mesh to open instead of the bundled default model.
     pub mesh: Option<PathBuf>,
@@ -994,6 +994,10 @@ mod launch_tests {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
+#[path = "workspace.rs"]
+pub(crate) mod workspace;
+
 pub struct SubcraftApp {
     state: UiState,
     dock: DockState<Tab>,
@@ -1029,9 +1033,12 @@ impl SubcraftApp {
         if let Some(scale) = options.scale { cc.egui_ctx.set_pixels_per_point(scale); }
         let mut status = None;
         let is_project = |p: &std::path::Path| p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(subcraft_app::PROJECT_EXTENSION));
+        #[cfg(not(target_arch = "wasm32"))]
         let resumed = options.resume_update.as_ref().and_then(|path| match subcraft_app::updater::resume_session(path) {
             Ok(session) => Some(session), Err(e) => { status = Some(format!("Could not restore update snapshot: {e}")); None }
         });
+        #[cfg(target_arch = "wasm32")]
+        let resumed: Option<Session> = None;
         let session = if let Some(session) = resumed { session } else { match &options.mesh {
             Some(path) if is_project(path) => match Session::open_project(path) {
                 Ok(s) => s,
@@ -1059,10 +1066,12 @@ impl SubcraftApp {
         let restore_failed = status.is_some();
         let mut state = UiState::new(session, cc.wgpu_render_state.clone())
             .with_user_library(subcraft_app::assets::UserLibrary::default_root().map(subcraft_app::assets::UserLibrary::new));
+        #[cfg(not(target_arch = "wasm32"))]
         let opened_from_arg = !status.as_ref().is_some_and(|s| s.starts_with("Could not open"));
         if let Some(s) = status {
             state.set_status(s, 0.0);
         }
+        #[cfg(not(target_arch = "wasm32"))]
         {
             if !restore_failed && let Some(path) = &options.resume_update {
                 let result = std::fs::read_to_string(path.with_file_name("result.txt")).unwrap_or_else(|_| "Your workspace was restored after an update.".into());
@@ -1140,6 +1149,7 @@ impl SubcraftApp {
             if let Some(kind) = options.bake_preview_map { state.bake.displayed_map = Some(kind); state.bake.follow_maps = false; }
         }
         if options.mesh_map.is_some() { state.recovery.prefs.viewport.mesh_map = options.mesh_map; }
+        #[cfg(not(target_arch = "wasm32"))]
         {
             // Background release check; a newer version gets a callout at the update button.
             // Not for scripted screenshots or right after an update restart.
@@ -1151,6 +1161,7 @@ impl SubcraftApp {
                 state.update_notice = true;
             }
         }
+        #[cfg(not(target_arch = "wasm32"))]
         {
             state.welcome.recent = cc.storage.and_then(|s| s.get_string(crate::welcome::RECENTS_KEY))
                 .and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default();
@@ -1318,7 +1329,7 @@ impl SubcraftApp {
         state.welcome.guide = options.guide_step.map(|s| s.min(subcraft_app::launch::QUICK_START.len() - 1));
         if state.welcome.guide.is_some() { state.welcome.open = false; }
 
-        #[cfg(feature = "update-fixture")]
+        #[cfg(all(feature = "update-fixture", not(target_arch = "wasm32")))]
         if options.auto_update_fixture && let Some(updater) = &mut state.updater { updater.request_update(); }
         let dock = cc
             .storage
@@ -1741,7 +1752,7 @@ impl SubcraftApp {
             ui.add_space(10.0);
             self.menu(ui)
         }).inner;
-        // Keep long project names out of the menus/actions.
+        // Keep long project names out of the menus/actions, including in a narrow browser panel.
         let title_rect = egui::Rect::from_min_max(egui::pos2(left_edge + 8.0, bar.top()), egui::pos2(right_edge - 8.0, bar.bottom()));
         if title_rect.width() >= 80.0 {
             let title = dialogs::title(&self.state);
@@ -1892,6 +1903,7 @@ impl SubcraftApp {
                         ui.close();
                         crate::panels::shelf::import_smart_dialog(ui.ctx());
                     }
+                    #[cfg(not(target_arch = "wasm32"))]
                     if item(ui, icons::FOLDER_OPEN, tr("Import smart material folder…"), "") {
                         ui.close();
                         crate::panels::shelf::import_smart_folder_dialog(ui.ctx());
@@ -2183,6 +2195,7 @@ impl SubcraftApp {
                 ui.separator();
                 if item(ui, icons::CUBE, tr("Welcome screen"), "") { self.state.welcome.open = true; ui.close(); }
                 if item(ui, icons::INFO, tr("What's new"), "") { self.state.welcome.whats_new = true; ui.close(); }
+                #[cfg(not(target_arch = "wasm32"))]
                 if item(ui, icons::DOWNLOAD, tr("Check for updates…"), "") { if let Some(updater) = &mut self.state.updater { updater.check(); } ui.close(); }
                 if item(ui, icons::INFO, tr("About SubCraft…"), "") { self.state.welcome.about = true; ui.close(); }
             });
@@ -2198,6 +2211,8 @@ impl SubcraftApp {
                 self.state.pen_after = Some(crate::pen::After::Request(action)); return;
             }
         }
+        #[cfg(target_arch = "wasm32")]
+        if action == Pending::OpenProject && workspace::request("open") { return; }
         let busy = self.state.pen.is_editing() || self.state.pen.is_pending() || self.state.asset_preview.is_applying();
         if subcraft_app::unsaved::guard(self.state.session.is_modified(), busy, self.screenshot.is_some()) == subcraft_app::unsaved::Guard::AskToSave {
             self.state.confirm = Some(action);
@@ -2512,6 +2527,8 @@ pub(crate) fn seal_after_widgets(session: &mut Session, ctx: &egui::Context) {
 }
 
 impl eframe::App for SubcraftApp {
+    #[cfg(target_arch = "wasm32")]
+    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> { Some(self) }
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         if take_tab_press(&mut raw_input.events, _ctx.egui_wants_keyboard_input()) {
             self.state.tab_pressed = true;
@@ -2682,6 +2699,7 @@ impl eframe::App for SubcraftApp {
         crate::asset_preview::show(&mut self.state,&ctx);
         crate::render_export::window(&mut self.state, &ctx);
         crate::save_template::window(&mut self.state, &ctx, now);
+        #[cfg(not(target_arch = "wasm32"))]
         crate::materials_download::window(&mut self.state, &ctx);
         panels::display_settings::sync_project(&mut self.state);
         crate::view_state::sync(&mut self.state);
@@ -2694,6 +2712,7 @@ impl eframe::App for SubcraftApp {
         crate::recovery::tick(&mut self.state, &ctx, now);
         self.mark("recovery tick");
         crate::recovery::preferences_window(&mut self.state, &ctx);
+        crate::recovery::backup_reminder(&mut self.state, &ctx, now);
         crate::recovery::prompt(&mut self.state, &ctx, now);
         crate::text_panel::window(&mut self.state, &ctx, now);
         crate::bug_report::report_window(&mut self.state, &ctx);
@@ -2797,6 +2816,7 @@ impl eframe::App for SubcraftApp {
         if let Ok(j) = serde_json::to_string(&self.state.recovery.prefs) {
             storage.set_string(crate::recovery::PREFS_KEY, j);
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if let Ok(j) = serde_json::to_string(&self.state.welcome.recent) { storage.set_string(crate::welcome::RECENTS_KEY, j); }
     }
 
