@@ -2462,7 +2462,7 @@ pub(crate) fn generate_one_thumbnail(state: &mut UiState, ctx: &egui::Context) {
         SceneKind::GeneratorCube => state.shelf.generator_cube.clone(),
     };
     let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
+    subcraft_core::task::spawn(move || {
         let scene = existing.unwrap_or_else(|| Arc::new(match kind {
             SceneKind::Sphere => PreviewScene::sphere(),
             SceneKind::BakedSphere => PreviewScene::baked_sphere(),

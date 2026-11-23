@@ -323,29 +323,37 @@ fn write_payload<W: Write + Seek>(
     resources: &[(String, Arc<Vec<u8>>)],
 ) -> Result<(), ProjectError> {
     let deflate = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let done: Vec<std::sync::OnceLock<Result<Vec<u8>, ProjectError>>> = rasters.iter().map(|_| std::sync::OnceLock::new()).collect();
-    let compress = |(name, img): &(String, TiledImage)| -> Result<Vec<u8>, ProjectError> {
-        let mut one = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-        one.start_file(name.as_str(), deflate)?;
-        one.write_all(&raster::encode(img))?;
-        Ok(one.finish()?.into_inner())
-    };
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(rasters.len().max(1));
-    std::thread::scope(|scope| {
-        for _ in 0..threads {
-            scope.spawn(|| {
-                loop {
-                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some(r) = rasters.get(i) else { break };
-                    let _ = done[i].set(compress(r));
-                }
-            });
+    #[cfg(target_arch = "wasm32")]
+    for (name, image) in rasters {
+        zip.start_file(name.as_str(), deflate)?;
+        zip.write_all(&raster::encode(image))?;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let done: Vec<std::sync::OnceLock<Result<Vec<u8>, ProjectError>>> = rasters.iter().map(|_| std::sync::OnceLock::new()).collect();
+        let compress = |(name, img): &(String, TiledImage)| -> Result<Vec<u8>, ProjectError> {
+            let mut one = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+            one.start_file(name.as_str(), deflate)?;
+            one.write_all(&raster::encode(img))?;
+            Ok(one.finish()?.into_inner())
+        };
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(rasters.len().max(1));
+        std::thread::scope(|scope| {
+            for _ in 0..threads {
+                scope.spawn(|| {
+                    loop {
+                        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(r) = rasters.get(i) else { break };
+                        let _ = done[i].set(compress(r));
+                    }
+                });
+            }
+        });
+        for slot in done {
+            let bytes = slot.into_inner().expect("every raster was compressed")?;
+            zip.merge_archive(zip::ZipArchive::new(std::io::Cursor::new(bytes))?)?;
         }
-    });
-    for slot in done {
-        let bytes = slot.into_inner().expect("every raster was compressed")?;
-        zip.merge_archive(zip::ZipArchive::new(std::io::Cursor::new(bytes))?)?;
     }
     for (name, bytes) in resources {
         zip.start_file(name.as_str(), SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored))?;
