@@ -39,10 +39,14 @@ pub(crate) fn note_project_changed() {
     PROJECT.with(|project| project.set(project.get().wrapping_add(1)));
 }
 
-pub(crate) fn request(kind: &str) -> bool {
-    let embedded = web_sys::window()
+pub(crate) fn embedded() -> bool {
+    web_sys::window()
         .and_then(|window| Reflect::get(&window, &"subcraftWebOS".into()).ok())
-        .and_then(|flag| flag.as_bool()) == Some(true);
+        .and_then(|flag| flag.as_bool()) == Some(true)
+}
+
+pub(crate) fn request(kind: &str) -> bool {
+    let embedded = embedded();
     if embedded {
         REQUEST.with(|request| request.replace(Some(kind.into())));
     }

@@ -522,8 +522,10 @@ pub fn preferences_window(state: &mut UiState, ctx: &egui::Context) {
         ui.add_space(8.0);
         crate::graphics::controls(graphics, ui);
         pref_check(ui, &mut rec.prefs.show_welcome, PREF_DEFAULTS.show_welcome, tr("Show welcome screen on startup"));
-        pref_check(ui, &mut rec.prefs.check_updates_on_start, PREF_DEFAULTS.check_updates_on_start, tr("Check for updates when SubCraft starts"))
-            .on_hover_text(tr("Asks GitHub for the latest release in the background and points at the update button when there is a new one."));
+        if !state.workspace_hosted {
+            pref_check(ui, &mut rec.prefs.check_updates_on_start, PREF_DEFAULTS.check_updates_on_start, tr("Check for updates when SubCraft starts"))
+                .on_hover_text(tr("Asks GitHub for the latest release in the background and points at the update button when there is a new one."));
+        }
         pref_check(ui, &mut rec.prefs.use_gpu_baking, PREF_DEFAULTS.use_gpu_baking, tr("Use GPU for baking"))
             .on_hover_text("Bakes ambient occlusion and thickness on the graphics card, much faster on big meshes. If it is off or fails, the processor bakes them instead. The Bake window shows which one ran.");
         pref_check(ui, &mut rec.prefs.simplified_layer_thumbnails, PREF_DEFAULTS.simplified_layer_thumbnails, "Use simplified thumbnails")

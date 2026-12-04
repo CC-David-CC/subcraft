@@ -1066,6 +1066,8 @@ impl SubcraftApp {
         let restore_failed = status.is_some();
         let mut state = UiState::new(session, cc.wgpu_render_state.clone())
             .with_user_library(subcraft_app::assets::UserLibrary::default_root().map(subcraft_app::assets::UserLibrary::new));
+        #[cfg(target_arch = "wasm32")]
+        { state.workspace_hosted = workspace::embedded(); }
         #[cfg(not(target_arch = "wasm32"))]
         let opened_from_arg = !status.as_ref().is_some_and(|s| s.starts_with("Could not open"));
         if let Some(s) = status {
@@ -1187,10 +1189,10 @@ impl SubcraftApp {
         }
         state.welcome.open = options.shows_welcome(state.recovery.prefs.show_welcome, state.session.is_recovered());
         // Scripted runs (screenshots, demos, profiles, update restarts) neither count nor invite.
-        if options.interactive() && state.recovery.prefs.community.launch() {
+        if !state.workspace_hosted && options.interactive() && state.recovery.prefs.community.launch() {
             state.community.due_at = Some(crate::community::DELAY_SECONDS);
         }
-        if options.discord_invite { state.community.due_at = Some(0.0); }
+        if !state.workspace_hosted && options.discord_invite { state.community.due_at = Some(0.0); }
         if let Some(view) = options.camera {
             state.camera_view = Some(view);
             state.camera = crate::orbit::OrbitCamera::framing_with(&state.session.scene().mesh.bounds, Some(&view));
@@ -2168,16 +2170,20 @@ impl SubcraftApp {
                     }
                 };
                 if item(ui, icons::CURSOR, tr("Quick start"), "") { self.state.welcome.guide = Some(0); self.state.welcome.open = false; ui.close(); }
-                link(ui, tr("Release notes"), HELP_RELEASE_NOTES);
-                link(ui, tr("Documentation"), HELP_DOCUMENTATION);
+                if !self.state.workspace_hosted {
+                    link(ui, tr("Release notes"), HELP_RELEASE_NOTES);
+                    link(ui, tr("Documentation"), HELP_DOCUMENTATION);
+                }
                 if item(ui, icons::KEYBOARD, tr("Keyboard shortcuts"), "") {
                     self.state.show_shortcuts = true;
                     ui.close();
                 }
-                link(ui, tr("Forums"), HELP_FORUMS);
-                link(ui, tr("Discord server"), crate::community::DISCORD_INVITE);
+                if !self.state.workspace_hosted {
+                    link(ui, tr("Forums"), HELP_FORUMS);
+                    link(ui, tr("Discord server"), crate::community::DISCORD_INVITE);
+                }
                 ui.separator();
-                if item(ui, icons::INFO, tr("Report a bug…"), "") {
+                if item(ui, icons::INFO, if self.state.workspace_hosted { tr("Diagnostics…") } else { tr("Report a bug…") }, "") {
                     self.state.bug_report.open = true;
                     ui.close();
                 }
@@ -2191,7 +2197,7 @@ impl SubcraftApp {
                     crate::panels::log::export_log(&mut self.state, now);
                     ui.close();
                 }
-                link(ui, tr("Give feedback"), HELP_FEEDBACK);
+                if !self.state.workspace_hosted { link(ui, tr("Give feedback"), HELP_FEEDBACK); }
                 ui.separator();
                 if item(ui, icons::CUBE, tr("Welcome screen"), "") { self.state.welcome.open = true; ui.close(); }
                 if item(ui, icons::INFO, tr("What's new"), "") { self.state.welcome.whats_new = true; ui.close(); }

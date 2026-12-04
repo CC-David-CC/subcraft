@@ -126,6 +126,8 @@ pub struct UvView {
 pub const COMPOSITE_FRAME_BUDGET: std::time::Duration = std::time::Duration::from_millis(10);
 
 pub struct UiState {
+    /// Files and application updates belong to the enclosing WebOS desktop.
+    pub(crate) workspace_hosted: bool,
     /// End of this frame's compositing time (shared by every `sync_gpu` call in the frame).
     pub composite_deadline: Option<web_time::Instant>,
     /// Most tiles one texture set received in the last [`UiState::sync_gpu`] (a quick preview
@@ -510,6 +512,7 @@ impl UiState {
         if let Some(rs) = &render_state { graphics.record_active(rs.adapter.get_info().backend); }
         subcraft_app::startup_probe::step(&format!("renderer created (adapter: {})", render_state.as_ref().map(|rs| rs.adapter.get_info().name).unwrap_or_else(|| "none".into())));
         let mut state = Self {
+            workspace_hosted: false,
             composite_deadline: None,
             last_sync_tiles: 0,
             gpu_changed: false,
